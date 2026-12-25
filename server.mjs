@@ -24,7 +24,9 @@ createServer(async (q, r) => { console.log(q.method, q.url.slice(0, 80))
   if (u.pathname.startsWith('/plain/')) { r.setHeader('content-type', 'text/html'); return r.end(plain(u.pathname.slice(7))) }
   if (u.pathname.startsWith('/db/')) { const t = u.pathname.split('/').pop(); if (u.pathname.includes('/rpc/')) return json(t === 'me' ? { id: id('f1'), email: 'a@example.com', full_name: 'Tester', role: 'client', disabled: false, organization: org } : t === 'open_comment_counts' ? { [id('c1')]: 3 } : t === 'video_counts' ? [{ project_id: project.id, organization_id: org.id, total: 1, awaiting: 1, changes: 0, approved: 0, published: 0 }] : null); return json(tables[t] ?? []) }
   if (u.pathname === '/api/media/playback') return json({ url: `http://localhost:18732/clip.mp4?sig=1` })
-  if (u.pathname.startsWith('/api/')) return json({ versions: {}, attachments: {}, deleted: 0, failed: 0 })
+  if (u.pathname === '/api/media/images') return json({ urls: process.env.POSTER === '0' ? {} : { [ver.id]: 'http://localhost:18732/poster.svg' } })
+  if (u.pathname === '/poster.svg') { r.setHeader('content-type', 'image/svg+xml'); return r.end('<svg xmlns="http://www.w3.org/2000/svg" width="540" height="960"><rect width="540" height="960" fill="teal"/><text x="120" y="480" font-size="80" fill="white">poster</text></svg>') }
+  if (u.pathname.startsWith('/api/')) return json({ deleted: 0, failed: 0 })
   const res = await fetch(SITE + q.url).catch(() => null); if (!res) { r.statusCode = 502; return r.end() }
   const type = res.headers.get('content-type') ?? ''; r.statusCode = res.status; r.setHeader('content-type', type)
   if (/html|javascript/.test(type)) { let t = (await res.text()).replaceAll(DB, 'http://localhost:18732/db'); if (process.env.FIX === '1') t = t.replaceAll('#t=0.001', ''); return r.end(type.includes('html') ? page(t) : t) }
