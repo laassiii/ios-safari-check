@@ -15,8 +15,8 @@ jobs:
       - name: Test
         env: { SITE: '${{ secrets.SITE }}', DB: '${{ secrets.DB }}', FIX: '${{ matrix.fix }}' }
         run: |
-          (node server.mjs > server.log 2>&1 &) ; (safaridriver -p 4444 > driver.log 2>&1 &) ; sleep 4
-          node run.mjs || { cp driver.log out/ 2>/dev/null; echo failed; }
+          (node server.mjs > server.log 2>&1 &) ; (safaridriver -p 4444 > driver.log 2>&1 &) ; sleep 5; mkdir -p out; curl -sS -m 10 -o out/page.html -w 'page %{http_code} %{size_download}\n' http://localhost:18732/dashboard/ ; curl -sS -m 10 -o /dev/null -w 'clip %{http_code} %{size_download}\n' 'http://localhost:18732/clip.mp4?sig=1'
+          node run.mjs || echo failed; cp driver.log server.log out/ 2>/dev/null || true
       - name: Lock the results
         if: always()
         env: { K: '${{ secrets.K }}' }

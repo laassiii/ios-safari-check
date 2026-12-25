@@ -11,7 +11,8 @@ const session = JSON.stringify({ access_token: 'x.eyJleHAiOjQxMDI0NDQ4MDB9.x', r
 const PROBE = "setTimeout(async()=>{const v=document.querySelector('video');if(v&&/selfplay/.test(location.search)){v.muted=true;try{await v.play()}catch(e){window.__p=String(e)}await new Promise(r=>setTimeout(r,2000))}fetch('/self',{method:'POST',body:JSON.stringify({at:location.pathname+location.search,ua:navigator.userAgent.slice(0,90),play:window.__p,errors:window.__e,over:document.documentElement.scrollWidth-innerWidth,scale:visualViewport.scale,text:document.body.innerText.length,video:v&&{ready:v.readyState,err:v.error&&v.error.code,w:v.videoWidth,t:v.currentTime,poster:!!v.poster}})})},5000)"
 const plain = (v) => `<!doctype html><script>window.__e=[];${PROBE}</script><meta name=viewport content="width=device-width"><body style="margin:0;background:#333"><video id=v src="/clip.mp4?sig=1${v === 'hash' ? '#t=0.001' : ''}" playsinline preload=metadata ${v === 'seek' ? 'onloadedmetadata="this.currentTime=0.001"' : ''} style="width:100%;height:60vh"></video><select style="background:#111;color:#eee"><option>1x</select>`
 const page = (html) => html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace('<head>', `<head><script>${/* signed-out pages stay signed out */''}if(!/login|accept/.test(location.pathname))localStorage.setItem('${KEY}',${JSON.stringify(session)});else localStorage.clear();window.__e=[];addEventListener('error',e=>__e.push(String(e.message)));addEventListener('unhandledrejection',e=>__e.push('promise '+e.reason));${PROBE}</script>`)
-createServer(async (q, r) => {
+process.on('uncaughtException', (e) => console.log('ERR', e.stack)); process.on('unhandledRejection', (e) => console.log('REJ', e?.stack ?? e))
+createServer(async (q, r) => { console.log(q.method, q.url.slice(0, 80))
   const u = new URL(q.url, 'http://x'); const json = (o) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)) }
   const body = await new Promise((d) => { let s = ''; q.on('data', (c) => (s += c)); q.on('end', () => d(s)) })
   if (u.pathname === '/clip.mp4') {
@@ -22,10 +23,10 @@ createServer(async (q, r) => {
   if (u.pathname === '/self') { appendFileSync('self.json', body + '\n'); return json({}) }
   if (u.pathname.startsWith('/plain/')) { r.setHeader('content-type', 'text/html'); return r.end(plain(u.pathname.slice(7))) }
   if (u.pathname.startsWith('/db/')) { const t = u.pathname.split('/').pop(); if (u.pathname.includes('/rpc/')) return json(t === 'me' ? { id: id('f1'), email: 'a@example.com', full_name: 'Tester', role: 'client', disabled: false, organization: org } : t === 'open_comment_counts' ? { [id('c1')]: 3 } : t === 'video_counts' ? [{ project_id: project.id, organization_id: org.id, total: 1, awaiting: 1, changes: 0, approved: 0, published: 0 }] : null); return json(tables[t] ?? []) }
-  if (u.pathname === '/api/media/playback') return json({ url: `http://localhost:8080/clip.mp4?sig=1` })
+  if (u.pathname === '/api/media/playback') return json({ url: `http://localhost:18732/clip.mp4?sig=1` })
   if (u.pathname.startsWith('/api/')) return json({ versions: {}, attachments: {}, deleted: 0, failed: 0 })
   const res = await fetch(SITE + q.url).catch(() => null); if (!res) { r.statusCode = 502; return r.end() }
   const type = res.headers.get('content-type') ?? ''; r.statusCode = res.status; r.setHeader('content-type', type)
-  if (/html|javascript/.test(type)) { let t = (await res.text()).replaceAll(DB, 'http://localhost:8080/db'); if (process.env.FIX === '1') t = t.replaceAll('#t=0.001', ''); return r.end(type.includes('html') ? page(t) : t) }
+  if (/html|javascript/.test(type)) { let t = (await res.text()).replaceAll(DB, 'http://localhost:18732/db'); if (process.env.FIX === '1') t = t.replaceAll('#t=0.001', ''); return r.end(type.includes('html') ? page(t) : t) }
   r.end(Buffer.from(await res.arrayBuffer()))
-}).listen(8080, () => console.log('ready'))
+}).listen(18732, () => console.log('ready'))
