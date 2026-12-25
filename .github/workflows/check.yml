@@ -1,0 +1,26 @@
+name: check
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { fix: ['0', '1'] } }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start an iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const k=Object.keys(d).filter(x=>/iOS/.test(x)&&d[x].some(y=>/^iPhone/.test(y.name))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).pop();const l=d[k].filter(y=>/^iPhone/.test(y.name));console.error(k,l.map(y=>y.name).join(", "));console.log((l.find(y=>/^iPhone \d+$/.test(y.name))??l[0]).udid)')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b | tail -1; sudo safaridriver --enable
+      - name: Test
+        env: { SITE: '${{ secrets.SITE }}', DB: '${{ secrets.DB }}', FIX: '${{ matrix.fix }}' }
+        run: |
+          (node server.mjs > server.log 2>&1 &) ; (safaridriver -p 4444 > driver.log 2>&1 &) ; sleep 4
+          node run.mjs || { cp driver.log out/ 2>/dev/null; echo failed; }
+      - name: Lock the results
+        if: always()
+        env: { K: '${{ secrets.K }}' }
+        run: mkdir -p out && tar czf - out | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out results.bin
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: 'results-${{ matrix.fix }}', path: results.bin, retention-days: 1 }
